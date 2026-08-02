@@ -1,0 +1,6 @@
+{
+  "name": "Company Logo Designer & Animator",
+  "description": "Design custom company logos based on descriptions, generate high-resolution image variations, and show animated versions using vector motion and AI video generation.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
