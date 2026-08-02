@@ -27,6 +27,7 @@ export default function App() {
   const [savedLogos, setSavedLogos] = useState<GeneratedLogo[]>([]);
   
   const [isLoadingConcepts, setIsLoadingConcepts] = useState(false);
+  const [isIteratingConcepts, setIsIteratingConcepts] = useState(false);
   const [isLoadingImage, setIsLoadingImage] = useState(false);
   
   const [veoVideoState, setVeoVideoState] = useState<{
@@ -115,6 +116,68 @@ export default function App() {
       setErrorMessage(err.message || 'Error communicating with AI engine.');
     } finally {
       setIsLoadingConcepts(false);
+    }
+  };
+
+  // Iterate / Refine a Logo Concept with user instructions
+  const handleIterateConcept = async (baseConcept: LogoConcept, userPrompt: string) => {
+    setIsIteratingConcepts(true);
+    setErrorMessage(null);
+
+    try {
+      const res = await fetch('/api/iterate-concept', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          baseConcept,
+          request,
+          userPrompt,
+        }),
+      });
+
+      if (!res.ok) {
+        const errJson = await res.json();
+        throw new Error(errJson.error || 'Failed to iterate logo concept');
+      }
+
+      const data = await res.json();
+      const newVariations: LogoConcept[] = data.concepts || [];
+
+      if (newVariations.length === 0) {
+        throw new Error('No variation concepts returned from AI.');
+      }
+
+      // Prepend new variations to current concepts list so they appear at the front
+      setConcepts((prev) => [...newVariations, ...prev]);
+      setSelectedConcept(newVariations[0]);
+      setRasterImageUrl(undefined);
+
+      // Celebrate iteration synthesis
+      confetti({
+        particleCount: 70,
+        spread: 60,
+        origin: { y: 0.6 },
+      });
+
+      // Save iteration to project history
+      if (request) {
+        const newSavedItem: GeneratedLogo = {
+          id: `logo_${Date.now()}`,
+          createdAt: Date.now(),
+          request: {
+            ...request,
+            description: `${request.description || ''} (Iteration: "${userPrompt}")`,
+          },
+          concept: newVariations[0],
+        };
+        saveLogosToStorage([newSavedItem, ...savedLogos]);
+      }
+
+    } catch (err: any) {
+      console.error('Error iterating concept:', err);
+      setErrorMessage(err.message || 'Failed to generate concept variations.');
+    } finally {
+      setIsIteratingConcepts(false);
     }
   };
 
@@ -341,7 +404,9 @@ export default function App() {
               handleGenerateImageLogo(c);
             }}
             onRegenerateConcepts={() => request && handleFormSubmit(request)}
+            onIterateConcept={handleIterateConcept}
             isLoadingImage={isLoadingImage}
+            isIterating={isIteratingConcepts}
           />
         )}
 

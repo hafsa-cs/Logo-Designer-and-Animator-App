@@ -102,6 +102,85 @@ Requirements for each concept:
   }
 });
 
+// API Endpoint 1b: Iterate / Refine a Logo Concept using Gemini 3.6 Flash
+app.post('/api/iterate-concept', async (req, res) => {
+  try {
+    const { baseConcept, request: companyReq, userPrompt } = req.body;
+    if (!baseConcept || !userPrompt) {
+      return res.status(400).json({ error: 'Base concept and user prompt are required.' });
+    }
+
+    const ai = getGeminiClient();
+
+    const systemPrompt = `You are an expert brand identity designer iterating on an existing logo concept.
+Company Name: "${companyReq?.companyName || 'Brand'}"
+Tagline: "${companyReq?.tagline || ''}"
+Industry: ${companyReq?.industry || 'General'}
+
+ORIGINAL CONCEPT:
+- Title: ${baseConcept.title}
+- Description: ${baseConcept.description}
+- Visual Metaphor: ${baseConcept.visualMetaphor}
+- Current Color Palette: ${baseConcept.colorPalette?.join(', ')}
+- Current Font Pairing: Heading: ${baseConcept.fontPairing?.heading}, Subtext: ${baseConcept.fontPairing?.subtext}
+
+USER ITERATION INSTRUCTION:
+"${userPrompt}"
+
+Generate 2 distinct, refined alternative variations of this concept that directly incorporate the user's feedback while maintaining high design standards.
+
+Requirements for each variation:
+1. Title and updated narrative.
+2. Harmonious color palette (4 hex color codes).
+3. Font pairing recommendations.
+4. Clean, valid, responsive animated SVG vector string (viewBox "0 0 400 400", xmlns="http://www.w3.org/2000/svg").
+   - Include inline <style> with CSS keyframe animations.
+   - Crisp geometry, gradients, clean paths, readable typography for "${companyReq?.companyName || 'Brand'}".
+5. High-resolution raster prompt for Gemini image generation describing photorealistic render details.`;
+
+    const response = await ai.models.generateContent({
+      model: 'gemini-3.6-flash',
+      contents: systemPrompt,
+      config: {
+        responseMimeType: 'application/json',
+        responseSchema: {
+          type: Type.ARRAY,
+          items: {
+            type: Type.OBJECT,
+            properties: {
+              id: { type: Type.STRING },
+              title: { type: Type.STRING },
+              description: { type: Type.STRING },
+              visualMetaphor: { type: Type.STRING },
+              colorPalette: {
+                type: Type.ARRAY,
+                items: { type: Type.STRING },
+              },
+              fontPairing: {
+                type: Type.OBJECT,
+                properties: {
+                  heading: { type: Type.STRING },
+                  subtext: { type: Type.STRING },
+                },
+              },
+              symbolIcon: { type: Type.STRING },
+              svgCode: { type: Type.STRING },
+              rasterPrompt: { type: Type.STRING },
+            },
+            required: ['id', 'title', 'description', 'visualMetaphor', 'colorPalette', 'svgCode', 'rasterPrompt'],
+          },
+        },
+      },
+    });
+
+    const concepts = JSON.parse(response.text || '[]');
+    res.json({ concepts });
+  } catch (error: any) {
+    console.error('Error iterating logo concept:', error);
+    res.status(500).json({ error: error.message || 'Failed to iterate logo concept.' });
+  }
+});
+
 // API Endpoint 2: High-Quality Image Logo Generation (gemini-3-pro-image or gemini-3.1-flash-image)
 app.post('/api/generate-image-logo', async (req, res) => {
   try {
